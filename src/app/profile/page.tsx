@@ -1,82 +1,83 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, updateProfile } from "firebase/auth";
+import { useState, useEffect } from "react";
 import { auth } from "@/lib/firebaseConfig";
+import { onAuthStateChanged, updateProfile, User } from "firebase/auth";
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
+  // Watch for auth state
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      if (u?.displayName) setDisplayName(u.displayName);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (currentUser) {
+        setUser(currentUser);
+        setDisplayName(currentUser.displayName || "");
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
     });
+
     return () => unsubscribe();
   }, []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-  setUser({ ...user, [e.target.name]: e.target.value });
-};
-
-    if (!user) return;
-    setLoading(true);
-
-    try {
-      await updateProfile(user, { displayName });
-      alert("✅ Profile updated!");
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setLoading(false);
+  const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (user) {
+      try {
+        await updateProfile(user, { displayName });
+        alert("Profile updated!");
+      } catch (err) {
+        console.error(err);
+        alert("Failed to update profile");
+      }
     }
   };
 
-  const handleLogout = async () => {
-    await signOut(auth);
-    window.location.href = "/login";
-  };
+  if (loading) {
+    return <p className="text-center text-white">Loading...</p>;
+  }
 
   if (!user) {
-    return (
-      <main className="flex items-center justify-center min-h-screen">
-        <p>You must be logged in to view this page.</p>
-      </main>
-    );
+    return <p className="text-center text-white">Please log in to view your profile.</p>;
   }
 
   return (
-    <main className="flex items-center justify-center min-h-screen bg-gradient-to-br from-black via-indigo-900 to-purple-900 text-white">
-      <div className="w-full max-w-md bg-white/10 backdrop-blur-lg p-8 rounded-2xl shadow-lg">
-        <h1 className="text-3xl font-bold mb-6 text-center">Profile</h1>
+    <main className="min-h-screen flex items-center justify-center bg-black text-white">
+      <form
+        onSubmit={handleUpdate}
+        className="bg-white/10 backdrop-blur-md p-8 rounded-2xl shadow-xl w-96"
+      >
+        <h1 className="text-2xl font-bold mb-6">Profile</h1>
 
-        <form onSubmit={handleUpdate} className="space-y-4">
-          <input
-            type="text"
-            placeholder="Display Name"
-            className="w-full px-4 py-2 rounded-lg bg-white/20 border border-white/30 text-white placeholder-gray-300 focus:outline-none"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-          />
+        <label className="block mb-2">Email</label>
+        <input
+          type="text"
+          value={user.email || ""}
+          disabled
+          className="w-full p-2 rounded bg-gray-800 text-gray-300 mb-4"
+        />
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 transition disabled:opacity-50"
-          >
-            {loading ? "Updating..." : "Update Profile"}
-          </button>
-        </form>
+        <label className="block mb-2">Display Name</label>
+        <input
+          type="text"
+          value={displayName}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            setDisplayName(e.target.value)
+          }
+          className="w-full p-2 rounded bg-gray-800 text-gray-300 mb-4"
+        />
 
         <button
-          onClick={handleLogout}
-          className="w-full mt-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 transition"
+          type="submit"
+          className="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-lg transition"
         >
-          Logout
+          Update Profile
         </button>
-      </div>
+      </form>
     </main>
   );
 }
