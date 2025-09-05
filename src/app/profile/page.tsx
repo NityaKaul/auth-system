@@ -17,8 +17,10 @@ export default function ProfilePage() {
     return () => unsubscribe();
   }, []);
 
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  setUser({ ...user, [e.target.name]: e.target.value });
+};
+
     if (!user) return;
     setLoading(true);
 
